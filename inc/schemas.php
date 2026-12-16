@@ -111,10 +111,11 @@ function schemas(): array {
                     ['key' => 'imageAlt', 'type' => 'text', 'label' => 'Photo description'],
                 ]],
                 ['key' => 'intro', 'type' => 'object', 'label' => 'Quote in the side column', 'fields' => press_quote_fields()['fields']],
-                ['key' => 'download', 'type' => 'object', 'label' => 'Download card', 'fields' => [
-                    ['key' => 'label', 'type' => 'text', 'label' => 'Button text', 'placeholder' => 'Download biography'],
-                    ['key' => 'note', 'type' => 'text', 'label' => 'Small line above', 'placeholder' => 'PDF · A4 · season 2026/27'],
-                    ['key' => 'file', 'type' => 'text', 'label' => 'File', 'placeholder' => '/files/kiron-atom-tellian-biography.pdf', 'help' => 'Path of the PDF on the website. Leave empty to hide the card.', 'optional' => true],
+                ['key' => 'download', 'type' => 'object', 'label' => 'Download buttons', 'fields' => [
+                    ['key' => 'label', 'type' => 'text', 'label' => 'Full biography: button text', 'placeholder' => 'Download biography'],
+                    ['key' => 'file', 'type' => 'text', 'label' => 'Full biography: file', 'placeholder' => '/files/kiron-atom-tellian-biography.pdf', 'help' => 'Path of the PDF on the website. Leave empty to hide the button.', 'optional' => true],
+                    ['key' => 'shortLabel', 'type' => 'text', 'label' => 'Short biography: button text', 'placeholder' => 'Download short biography', 'optional' => true],
+                    ['key' => 'shortFile', 'type' => 'text', 'label' => 'Short biography: file', 'placeholder' => '/files/kiron-atom-tellian-biography-short.pdf', 'help' => 'Path of the PDF on the website. Leave empty to hide the button.', 'optional' => true],
                 ]],
                 ['key' => 'blocks', 'type' => 'list', 'label' => 'Biography', 'item_label' => 'Block', 'item' => [
                     'one_of' => [
@@ -192,7 +193,6 @@ function schemas(): array {
                 ['key' => 'image', 'type' => 'image', 'label' => 'Photo'],
                 ['key' => 'imageAlt', 'type' => 'text', 'label' => 'Photo description'],
                 ['key' => 'youtube', 'type' => 'text', 'label' => 'YouTube channel link'],
-                ['key' => 'instagram', 'type' => 'text', 'label' => 'Instagram link'],
                 ['key' => 'imprintSections', 'type' => 'list', 'label' => 'Imprint page', 'item_label' => 'Section', 'item' => [
                     'fields' => [
                         ['key' => 'heading', 'type' => 'text', 'label' => 'Heading'],
@@ -314,7 +314,6 @@ function media_item_fields_full(): array {
             ['key' => 'url', 'type' => 'text', 'label' => 'URL', 'optional' => true],
             ['key' => 'source', 'type' => 'select', 'label' => 'Source', 'options' => [
                 ['youtube', 'YouTube'],
-                ['instagram', 'Instagram'],
                 ['external', 'External link'],
                 ['article', 'Article'],
                 ['orf', 'ORF'],
@@ -336,7 +335,6 @@ function media_item_fields_compact(): array {
             ['key' => 'url', 'type' => 'text', 'label' => 'URL'],
             ['key' => 'source', 'type' => 'select', 'label' => 'Source', 'options' => [
                 ['youtube', 'YouTube'],
-                ['instagram', 'Instagram'],
                 ['external', 'External link'],
                 ['orf', 'ORF'],
             ]],
