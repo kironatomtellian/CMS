@@ -177,7 +177,7 @@ function schemas(): array {
             'title' => 'Contact',
             'nav' => 'Contact',
             'page' => '/contact',
-            'description' => 'Management contacts, shown on Contact and in the footer of every page.',
+            'description' => 'Management contacts, social links and the imprint page. Shown on Contact, Imprint and in the footer of every page.',
             'fields' => [
                 ['key' => 'label', 'type' => 'text', 'label' => 'Small label', 'placeholder' => 'General management'],
                 ['key' => 'agency', 'type' => 'text', 'label' => 'Agency', 'placeholder' => 'HarrisonParrott GmbH'],
@@ -191,8 +191,19 @@ function schemas(): array {
                 ]],
                 ['key' => 'image', 'type' => 'image', 'label' => 'Photo'],
                 ['key' => 'imageAlt', 'type' => 'text', 'label' => 'Photo description'],
-                ['key' => 'imprint', 'type' => 'textarea', 'label' => 'Imprint', 'rows' => 4],
                 ['key' => 'youtube', 'type' => 'text', 'label' => 'YouTube channel link'],
+                ['key' => 'instagram', 'type' => 'text', 'label' => 'Instagram link'],
+                ['key' => 'imprintSections', 'type' => 'list', 'label' => 'Imprint page', 'item_label' => 'Section', 'item' => [
+                    'fields' => [
+                        ['key' => 'heading', 'type' => 'text', 'label' => 'Heading'],
+                        ['key' => 'body', 'type' => 'list', 'label' => 'Paragraphs', 'item_label' => 'Paragraph', 'item' => [
+                            'fields' => [
+                                ['key' => '', 'type' => 'textarea', 'label' => 'Paragraph', 'rows' => 4],
+                            ],
+                            'scalar' => true,
+                        ]],
+                    ],
+                ]],
             ],
         ],
 
