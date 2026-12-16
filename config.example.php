@@ -19,6 +19,14 @@ return [
         'session_lifetime' => 60 * 60 * 24 * 30,
     ],
 
+    // Claude checks each section for mistakes, inconsistencies and missing info.
+    // Create a key at https://platform.claude.com and paste it here (this file is
+    // gitignored). Leave empty to switch the feature off.
+    'claude' => [
+        'api_key' => '',
+        'model' => 'claude-opus-5-5',
+    ],
+
     // Public address of the website, for "View page" links. Leave empty to hide them.
     'site_url' => 'https://kironatomtellian.com',
 

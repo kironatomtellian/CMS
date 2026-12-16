@@ -235,6 +235,7 @@
       field.label ? el("h3", { class: "group__title", text: field.label }) : null,
       inner,
     ]);
+    group._child = (k) => reads.find((r) => r.key === k)?.node;
     group._read = () => {
       const out = keep(obj);
       reads.forEach(({ key, node }) => {
@@ -281,16 +282,11 @@
             onDirty();
           }
         },
-        move(dir) {
-          const idx = itemNodes.indexOf(entry);
-          const j = idx + dir;
-          if (idx < 0 || j < 0 || j >= itemNodes.length) return;
-          const other = itemNodes[j];
-          itemNodes[idx] = other;
-          itemNodes[j] = entry;
-          if (dir < 0) listBox.insertBefore(entry.node, other.node);
-          else listBox.insertBefore(other.node, entry.node);
+        sortable: !field.fixedOrder,
+        reordered() {
+          itemNodes.sort((a, b) => (a.node.compareDocumentPosition(b.node) & 4 ? -1 : 1));
           refreshLabels();
+          if (field.onReorder) field.onReorder();
           onDirty();
         },
       });
@@ -361,6 +357,7 @@
       field.help ? el("span", { class: "field__help", text: field.help }) : null,
     ]);
     wrap._read = () => itemNodes.map((e) => e.read());
+    wrap._child = (i) => itemNodes[Number(i)];
     return wrap;
   }
 
@@ -370,11 +367,10 @@
       if (e.target.closest("button")) return;
       node.classList.toggle("list__item--folded");
     } }, [
+      hooks.sortable ? dragHandle(() => node, hooks.reordered) : null,
       el("strong", { text: (parentField.item_label || "Item") }),
       summaryEl,
       el("div", { class: "list__item-actions" }, [
-        el("button", { class: "icon-btn", type: "button", title: "Move up", "data-act": "up", onclick: () => hooks.move(-1) }, "↑"),
-        el("button", { class: "icon-btn", type: "button", title: "Move down", "data-act": "down", onclick: () => hooks.move(1) }, "↓"),
         el("button", { class: "icon-btn", type: "button", title: "Remove", "data-act": "remove", onclick: () => {
           if (confirm("Remove this item?")) hooks.remove();
         } }, "×"),
@@ -384,6 +380,7 @@
     const body = el("div", { class: "list__item-body" });
 
     let read;
+    let child = () => null;
     if (itemSpec.one_of) {
       const def = itemSpec.one_of[kind];
       const kindLabel = el("p", { class: "muted", style: "margin: 0 0 12px; font-size: 12px;", text: def.label });
@@ -395,6 +392,7 @@
         reads.push({ key: sub.key, node });
         body.append(node);
       });
+      child = (k) => reads.find((r) => r.key === k)?.node;
       read = () => {
         const out = Object.assign(keep(initialValue), { kind });
         reads.forEach(({ key, node }) => {
@@ -409,6 +407,7 @@
       const sub = itemSpec.fields[0];
       const node = renderField(sub, initialValue, onDirty);
       body.append(node);
+      child = () => node;
       read = () => node._read();
     } else {
       const reads = [];
@@ -418,6 +417,7 @@
         reads.push({ key: sub.key, node });
         body.append(node);
       });
+      child = (k) => reads.find((r) => r.key === k)?.node;
       read = () => {
         const out = keep(initialValue);
         reads.forEach(({ key, node }) => {
@@ -443,7 +443,89 @@
     body.addEventListener("input", summary);
     body.addEventListener("change", summary);
     summary();
-    return { node, read, summary };
+    return { node, read, summary, _child: child, scalar: Boolean(itemSpec.scalar) };
+  }
+
+  // --- Drag to reorder -----------------------------------------------------
+
+  const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function dragHandle(getItem, done) {
+    const handle = el("button", {
+      class: "drag", type: "button", title: "Drag to move",
+      html: '<svg viewBox="0 0 12 18" width="12" height="18" aria-hidden="true" fill="currentColor"><circle cx="3" cy="3" r="1.5"/><circle cx="9" cy="3" r="1.5"/><circle cx="3" cy="9" r="1.5"/><circle cx="9" cy="9" r="1.5"/><circle cx="3" cy="15" r="1.5"/><circle cx="9" cy="15" r="1.5"/></svg>',
+    });
+    handle.setAttribute("aria-label", "Drag to move. With the keyboard: up and down arrow keys.");
+    const siblings = (item) => [...item.parentNode.children].filter((n) => n.classList.contains("list__item") && !n.hidden);
+
+    function place(item, ref, after) {
+      const others = siblings(item).filter((n) => n !== item);
+      const before = others.map((n) => n.getBoundingClientRect().top);
+      if (after) ref.after(item); else ref.before(item);
+      if (calm) return;
+      others.forEach((n, i) => {
+        const d = before[i] - n.getBoundingClientRect().top;
+        if (d) n.animate([{ transform: `translateY(${d}px)` }, { transform: "none" }], { duration: 260, easing: "cubic-bezier(.2,.8,.2,1)" });
+      });
+    }
+
+    handle.addEventListener("keydown", (e) => {
+      const dir = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0;
+      if (!dir) return;
+      e.preventDefault();
+      const item = getItem(), all = siblings(item), other = all[all.indexOf(item) + dir];
+      if (!other) return;
+      place(item, other, dir > 0);
+      handle.focus();
+      done();
+    });
+
+    handle.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      const item = getItem();
+      const start = siblings(item).indexOf(item);
+      let grab = e.clientY - item.getBoundingClientRect().top;
+      let y = e.clientY, offset = 0, raf = 0;
+      item.classList.add("list__item--dragging");
+      document.body.classList.add("is-dragging");
+
+      const follow = () => {
+        const natural = item.getBoundingClientRect().top - offset;
+        offset = y - grab - natural;
+        item.style.transform = `translateY(${offset}px)`;
+        const all = siblings(item), i = all.indexOf(item);
+        const top = natural + offset, bottom = top + item.offsetHeight;
+        const prev = all[i - 1], next = all[i + 1];
+        const mid = (n) => { const r = n.getBoundingClientRect(); return r.top + r.height / 2; };
+        if (prev && top < mid(prev)) place(item, prev, false);
+        else if (next && bottom > mid(next)) place(item, next, true);
+      };
+      const tick = () => {
+        const edge = 90;
+        if (y < edge + 60) window.scrollBy(0, -10);
+        else if (y > window.innerHeight - edge) window.scrollBy(0, 10);
+        follow();
+        raf = requestAnimationFrame(tick);
+      };
+      const move = (ev) => { y = ev.clientY; };
+      const end = () => {
+        cancelAnimationFrame(raf);
+        document.removeEventListener("pointermove", move);
+        document.removeEventListener("pointerup", end);
+        document.removeEventListener("pointercancel", end);
+        item.style.transform = "";
+        if (!calm && offset) item.animate([{ transform: `translateY(${offset}px)` }, { transform: "none" }], { duration: 220, easing: "cubic-bezier(.2,.8,.2,1)" });
+        item.classList.remove("list__item--dragging");
+        document.body.classList.remove("is-dragging");
+        if (siblings(item).indexOf(item) !== start) done();
+      };
+      document.addEventListener("pointermove", move);
+      document.addEventListener("pointerup", end);
+      document.addEventListener("pointercancel", end);
+      raf = requestAnimationFrame(tick);
+    });
+    return handle;
   }
 
   // --- Coercion ------------------------------------------------------------
@@ -478,6 +560,8 @@
   let dirty = false;
   let mtime = 0;
   let key = "";
+  let rootChild = null;
+  let manualOrder = false;
 
   function setStatus(text, kind) {
     if (!statusNode) return;
@@ -516,10 +600,13 @@
         label: null,
         item_label: payload.schema.list.item_label,
         item: payload.schema.list.item,
+        fixedOrder: Boolean(payload.schema.sort) && !payload.schema.manual_order,
+        onReorder: () => { manualOrder = true; },
       };
       const node = renderList(listField, payload.data, markDirty);
       editorBody.append(node);
       rootRead = () => node._read();
+      rootChild = node._child;
     } else {
       const reads = [];
       (payload.schema.fields || []).forEach((field) => {
@@ -527,6 +614,7 @@
         reads.push({ key: field.key, node });
         editorBody.append(node);
       });
+      rootChild = (k) => reads.find((r) => r.key === k)?.node;
       rootRead = () => {
         const out = keep(payload.data);
         reads.forEach(({ key, node }) => {
@@ -536,6 +624,21 @@
         });
         return out;
       };
+    }
+
+    // A schedule that was dragged into its own order can go back to date order.
+    if (payload.schema.manual_order && saveBtn) {
+      const reset = el("button", { class: "btn btn--ghost", type: "button", text: "Sort by date", onclick: async () => {
+        if (!confirm("Put the concerts back in date order? This saves the schedule.")) return;
+        try {
+          await api("/api/save", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key, data: readForm(), resetOrder: true }) });
+          dirty = false;
+          location.reload();
+        } catch (e) {
+          toast("Could not sort: " + e.message, "err");
+        }
+      } });
+      saveBtn.before(reset);
     }
 
     setStatus("Loaded.");
@@ -552,10 +655,12 @@
         const r = await api("/api/save", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ key, data }),
+          body: JSON.stringify({ key, data, manualOrder }),
         });
         dirty = false;
+        manualOrder = false;
         mtime = r.mtime;
+        runReview(true);
         setStatus("Saved · " + new Date(mtime * 1000).toLocaleTimeString(), "saved");
         toast("Saved.", "ok");
       } catch (e) {
@@ -582,6 +687,97 @@
       e.returnValue = "";
     }
   });
+
+  // --- Check with Claude ---------------------------------------------------
+
+  const reviewBtn = document.querySelector('[data-action="review"]');
+  const reviewBox = document.querySelector("[data-review]");
+  const KIND = { mistake: "Mistake", inconsistency: "Inconsistent", missing: "Missing" };
+  let reviewRun = 0;
+
+  function resolvePath(path) {
+    let cur = { _child: rootChild }, item = null;
+    for (const seg of String(path).split(".")) {
+      if (cur.scalar) { cur = cur._child(); }
+      if (!cur || !cur._child) return { field: null, item };
+      cur = cur._child(seg);
+      if (!cur) return { field: null, item };
+      if (cur.node) item = cur.node;
+    }
+    if (cur.scalar) cur = cur._child();
+    return { field: cur instanceof Element ? cur : null, item };
+  }
+
+  function findingCard(f, onGone) {
+    const { field, item } = resolvePath(f.path);
+    const input = field && field.querySelector("input:not([type=file]), textarea, select");
+    const actions = el("div", { class: "finding__actions" });
+    const card = el("div", { class: "finding finding--" + f.kind }, [
+      el("span", { class: "finding__kind", text: KIND[f.kind] || "Note" }),
+      el("p", { class: "finding__msg", text: f.message }),
+      f.suggestion ? el("p", { class: "finding__suggest", text: f.suggestion }) : null,
+      actions,
+    ]);
+    const gone = () => { card.remove(); onGone(); };
+    if (input && f.suggestion && input.tagName !== "SELECT") {
+      actions.append(el("button", { class: "btn btn--small btn--primary", type: "button", text: "Use this", onclick: () => {
+        if (f.current && input.value.trim() !== String(f.current).trim()) {
+          toast("That field has changed since the check. Run it again.", "err");
+          return;
+        }
+        input.value = f.suggestion;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        gone();
+      } }));
+    }
+    if (field) {
+      actions.append(el("button", { class: "btn btn--small", type: "button", text: "Show", onclick: () => {
+        if (item) item.classList.remove("list__item--folded");
+        field.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "center" });
+        field.classList.add("field--flash");
+        setTimeout(() => field.classList.remove("field--flash"), 1600);
+      } }));
+    }
+    actions.append(el("button", { class: "btn btn--small btn--ghost", type: "button", text: "Dismiss", onclick: gone }));
+    return card;
+  }
+
+  async function runReview(quiet) {
+    if (!reviewBox || !rootRead) return;
+    const run = ++reviewRun;
+    reviewBox.hidden = false;
+    reviewBox.className = "review review--busy";
+    reviewBox.replaceChildren(el("p", { class: "review__head", text: "Claude is reading this section…" }));
+    if (reviewBtn) reviewBtn.disabled = true;
+    try {
+      const r = await api("/api/review", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ key, data: readForm() }),
+      });
+      if (run !== reviewRun) return;
+      const found = r.findings || [];
+      const head = el("p", { class: "review__head" });
+      const list = el("div", { class: "review__list" });
+      const count = () => {
+        const n = list.children.length;
+        head.textContent = n ? "Claude found " + n + (n === 1 ? " thing" : " things") + " to look at" : "Claude checked this section. Nothing to fix.";
+      };
+      found.forEach((f) => list.append(findingCard(f, count)));
+      count();
+      reviewBox.className = "review";
+      reviewBox.replaceChildren(head, list);
+    } catch (e) {
+      if (run !== reviewRun) return;
+      reviewBox.className = "review review--off";
+      reviewBox.replaceChildren(el("p", { class: "review__head", text: e.message }));
+      if (!quiet) toast(e.message, "err");
+    } finally {
+      if (reviewBtn) reviewBtn.disabled = false;
+    }
+  }
+
+  if (reviewBtn) reviewBtn.addEventListener("click", () => runReview(false));
 
   // --- Today: one-click spelling fixes -----------------------------------
 

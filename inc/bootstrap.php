@@ -35,6 +35,7 @@ require_once __DIR__ . '/data.php';
 require_once __DIR__ . '/schemas.php';
 require_once __DIR__ . '/render.php';
 require_once __DIR__ . '/checks.php';
+require_once __DIR__ . '/claude.php';
 
 /**
  * Tiny HTML escape helper.

@@ -18,6 +18,7 @@ $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 //   POST /api/publish    → rebuild & deploy the site
 //   POST /api/upload     → upload an image to /img/uploads/
 //   POST /api/fix        → apply a spelling fix from the Today checks
+//   POST /api/review     → have Claude check a section (changes nothing)
 //   GET  /api/data?key=…→ fetch raw JSON for hydration
 
 if ($path === '/login') {
@@ -67,6 +68,10 @@ if ($path === '/api/upload' && $method === 'POST') {
 }
 if ($path === '/api/fix' && $method === 'POST') {
     require __DIR__ . '/api/fix.php';
+    exit;
+}
+if ($path === '/api/review' && $method === 'POST') {
+    require __DIR__ . '/api/review.php';
     exit;
 }
 if ($path === '/api/data' && $method === 'GET') {
@@ -225,9 +230,11 @@ function route_editor(string $key): void {
               <?php if (!empty($schema['page']) && site_url()): ?>
                 <a class="btn btn--ghost" href="<?= h(site_url($schema['page'])) ?>" target="_blank" rel="noopener">View page ↗</a>
               <?php endif; ?>
+              <button type="button" class="btn btn--ghost" data-action="review">Check with Claude</button>
               <button type="button" class="btn btn--primary" data-action="save">Save</button>
             </div>
           </header>
+          <div class="review" data-review hidden></div>
           <div class="editor__body" data-editor-body>
             <p class="muted">Loading editor…</p>
           </div>

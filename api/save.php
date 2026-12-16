@@ -44,7 +44,34 @@ if (in_array($key, ['concerts-upcoming', 'concerts-past'], true)) {
 
 // Lists that read by date are kept in date order, whatever order they were typed in.
 $sort = $schema['sort'] ?? null;
-if ($sort && is_array($data)) {
+$manual = false;
+if (!empty($schema['manual_order']) && is_array($data) && empty($body['resetOrder'])) {
+    // Once concerts have been dragged, the list order is the order on the site.
+    $manual = !empty($body['manualOrder']) || count(array_filter($data, fn($c) => is_array($c) && isset($c['order']))) > 0;
+}
+if ($manual) {
+    $byDate = fn($a, $b) => strcmp((string)($a['date'] ?? ''), (string)($b['date'] ?? ''));
+    if (empty($body['manualOrder'])) {
+        // Not dragged this time: slot new concerts in by date.
+        $placed = array_values(array_filter($data, fn($c) => isset($c['order'])));
+        foreach (array_filter($data, fn($c) => !isset($c['order'])) as $new) {
+            $at = count($placed);
+            foreach ($placed as $j => $c) {
+                if ($byDate($new, $c) < 0) { $at = $j; break; }
+            }
+            array_splice($placed, $at, 0, [$new]);
+        }
+        $data = $placed;
+    }
+    foreach ($data as $i => $c) {
+        $data[$i]['order'] = $i;
+    }
+} elseif ($sort && is_array($data)) {
+    if (!empty($schema['manual_order'])) {
+        foreach ($data as $i => $c) {
+            if (is_array($c)) unset($data[$i]['order']);
+        }
+    }
     usort($data, function ($a, $b) use ($sort) {
         $cmp = strcmp((string)($a['date'] ?? ''), (string)($b['date'] ?? ''));
         return $sort === 'date-desc' ? -$cmp : $cmp;

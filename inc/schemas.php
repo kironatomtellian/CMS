@@ -79,6 +79,7 @@ function schemas(): array {
             'description' => 'Upcoming concerts. They move to Past concerts by themselves the day after.',
             'root_is_list' => true,
             'sort' => 'date-asc',
+            'manual_order' => true,
             'list' => [
                 'item_label' => 'Concert',
                 'item' => concert_fields(),

@@ -55,6 +55,13 @@ Paste the outputs into `config.php`. Then edit the paths:
 
 If `npm` and `git` aren't on the web user's `PATH`, use full paths in `'bin'`.
 
+### Claude checks (optional)
+
+Create an API key at <https://platform.claude.com> and put it in `config.php`
+under `'claude' => ['api_key' => '...']` (or set `ANTHROPIC_API_KEY` for PHP).
+It is only used server-side. PHP needs the `curl` extension. Every check is one
+billed API call; set a monthly spend limit in the Claude Console.
+
 ## 4. Permissions
 
 The web user (`www-data` on Debian/Ubuntu, `apache` on RHEL) needs to:
