@@ -75,6 +75,8 @@ function publish_steps(array &$log): void {
     if (!is_dir($distDir)) {
         throw new RuntimeException("Build did not produce a dist/ folder at $distDir");
     }
+    // Keep the new root group-writable so the server's own account can replace it later.
+    $run('chmod -R g+rwX dist', $appDir);
 
     // Atomic swap: stage current root to .swap, move new dist in, then sweep
     // the old root to .prev (for one-shot rollback).
