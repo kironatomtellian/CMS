@@ -24,7 +24,7 @@ return [
     // gitignored). Leave empty to switch the feature off.
     'claude' => [
         'api_key' => '',
-        'model' => 'claude-opus-5-5',
+        'model' => 'claude-haiku-5-5',
     ],
 
     // Public address of the website, for "View page" links. Leave empty to hide them.

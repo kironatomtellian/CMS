@@ -14,7 +14,7 @@ function claude_settings(): array {
     $c = (array)($config['claude'] ?? []);
     return [
         'key' => (string)(($c['api_key'] ?? '') ?: (getenv('ANTHROPIC_API_KEY') ?: '')),
-        'model' => (string)(($c['model'] ?? '') ?: 'claude-opus-5-5'),
+        'model' => (string)(($c['model'] ?? '') ?: 'claude-haiku-5-5'),
         'base' => rtrim((string)(($c['base_url'] ?? '') ?: 'https://api.anthropic.com'), '/'),
     ];
 }
@@ -66,7 +66,6 @@ PROMPT;
     $body = [
         'model' => $s['model'],
         'max_tokens' => 16000,
-        'fallbacks' => 'default',
         'system' => $system,
         'messages' => [['role' => 'user', 'content' => $user]],
         'output_config' => [
@@ -89,6 +88,12 @@ PROMPT;
         ],
     ];
 
+    // Server-side refusal fallbacks exist for the larger models only; Haiku has none.
+    $fb = strpos($s['model'], 'haiku') === false;
+    if ($fb) {
+        $body['fallbacks'] = 'default';
+    }
+
     $ch = curl_init($s['base'] . '/v1/messages');
     curl_setopt_array($ch, [
         CURLOPT_POST => true,
@@ -99,8 +104,7 @@ PROMPT;
             'content-type: application/json',
             'x-api-key: ' . $s['key'],
             'anthropic-version: 2023-06-01',
-            'anthropic-beta: server-side-fallback-2026-07-01',
-        ],
+        ] + ($fb ? [4 => 'anthropic-beta: server-side-fallback-2026-07-01'] : []),
         CURLOPT_POSTFIELDS => json_encode($body, $enc),
     ]);
     $raw = curl_exec($ch);
